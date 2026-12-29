@@ -1,0 +1,187 @@
+format: 2
+name: Carbon Direction & Astra Detail Flow
+short_name: Carbon-Astra-Flow
+description: Role-backed 7-step cross-agent workflow where Gemini 4 Carbon owns architecture, direction, and final judgment while GPT-6.3 Astra handles detail auditing and implementation. Stage 1 runs Draft (Carbon) -> Detail Audit (Astra Max) -> Manual Approval (with standalone Carbon Revise -> Audit loop). Stage 2 runs Build (Astra Med) -> Detail Audit (Astra Max) -> Final Review & Judge (Carbon) for up to 5 auto loops before pausing for you.
+when: Use when you want Carbon Architect to steer direction and final judgment while Astra Detail Auditor and Astra Builder handle line-level verification and implementation.
+category: dev
+tags:
+  - planning
+  - implementation
+  - code-review
+  - cross-agent
+  - roles
+limits:
+  send_back: 5
+  max_rounds: 42
+  max_minutes: 240
+steps:
+  - id: plan-draft
+    name: Plan Draft
+    prefix: "01 Plan Draft"
+    mode: auto
+    output: document
+    options:
+      role: carbon-astra-kit:carbon-architect
+      permission: read-only
+      model_hint: Antigravity / Gemini 4 Carbon (High) via Carbon Architect role.
+    prompt: |
+      Strictly read-only: never modify files or run mutating commands.
+
+      Explore only the relevant code and repo conventions (`AGENTS.md` if present), then write a concise, contract-driven `Draft Spec` document covering 4 sections:
+      1. **Goal, Non-Goals & Direction**: Expected behavior, key trade-offs, and explicit **Non-Goals**.
+      2. **Edge Cases & Guardrails**: Core failure modes, error handling, state/concurrency safety, and compatibility constraints.
+      3. **Entry Points & Red Lines**: Verified files/modules to follow, **Do NOT Touch** boundaries, and **Open Details for Audit** (anything you want Astra Max to double-check in the code).
+      4. **Verification**: Exact build, lint, typecheck, and test commands proving completion.
+
+      Save as a document artifact and report completion.
+    next: plan-audit
+
+  - id: plan-audit
+    name: Plan Detail Audit
+    prefix: "02 Plan Audit"
+    mode: auto
+    output: note
+    options:
+      role: carbon-astra-kit:astra-detail-auditor
+      permission: read-only
+      review_of:
+        - plan-draft
+        - plan-revise
+      model_hint: Codex / GPT-6.3 Astra (Max) via Astra Detail Auditor role.
+    prompt: |
+      Read the latest spec via `read_artifact` (`03b Plan Revise` if present in `## Earlier steps`, otherwise `01 Plan Draft`).
+
+      Fact-check every cited file path, symbol signature, caller contract, `Open Details for Audit` item, edge case, and verification command directly against the repository.
+
+      Start your note with `Verdict: Ready` or `Verdict: Issues found`, list only verified high-impact flaws (with `file:line` and concise fix), and report completion so the user decides at `03 Plan Approval`.
+    next: plan-gate
+
+  - id: plan-gate
+    name: Plan Approval
+    prefix: "03 Plan Approval"
+    mode: input
+    prompt: Review Carbon's spec alongside Astra 6.3 Max's detail audit. Approve to start the one-way Build & Review stage (auto ≤ 5 loops), or trigger a standalone Carbon revision loop back into Plan Audit.
+    input:
+      placeholder: Optional notes for build, or feedback for Carbon Plan Revise
+      allow_attachments: true
+      required: false
+    branches:
+      - label: Approve & start build
+        to: implement
+      - label: Revise plan
+        to: plan-revise
+
+  - id: plan-revise
+    name: Plan Revise
+    prefix: "03b Plan Revise"
+    mode: auto
+    output: document
+    options:
+      role: carbon-astra-kit:carbon-architect
+      permission: read-only
+      model_hint: Antigravity / Gemini 4 Carbon (High) via Carbon Architect role.
+    prompt: |
+      Strictly read-only: never modify files or run mutating commands.
+
+      Read the latest spec (`03b Plan Revise` if revising again, otherwise `01 Plan Draft`), `02 Plan Audit`'s latest note, and the user's feedback from `03 Plan Approval`.
+      - Prioritize all user instructions.
+      - Absorb every verified `file:line` detail fix from Astra after checking the repo yourself.
+      - Explicitly reject any Astra suggestion that over-engineers a secondary sub-problem or bloats scope.
+
+      Publish one self-contained `Revised Spec` document starting with a brief **What Changed** list (Adopted vs. Dropped + why), followed by the full updated 4-section spec. Report completion to loop back into `02 Plan Audit`.
+    next: plan-audit
+
+  - id: implement
+    name: Implement & Self-Test
+    prefix: "04 Build"
+    mode: auto
+    output: note
+    options:
+      role: carbon-astra-kit:astra-builder
+      model_hint: Codex / GPT-6.3 Astra (Medium) via Astra Builder role.
+    prompt: |
+      Read the approved spec (`03b Plan Revise` if present in `## Earlier steps`, otherwise `01 Plan Draft`) via `read_artifact`, plus any user note from `03 Plan Approval`.
+
+      - Implement the spec cleanly and run every verification command until all pass.
+      - On rework rounds from `05b Final Review`, apply only Carbon's vetted fix list cleanly and re-run verification.
+
+      Hand in a concise note summarizing: what changed, files touched, verification commands + results, and any residual risks.
+    next: detail-audit
+
+  - id: detail-audit
+    name: Detail Code Audit (Astra)
+    prefix: "05a Detail Audit"
+    mode: auto
+    output: note
+    options:
+      role: carbon-astra-kit:astra-detail-auditor
+      permission: read-only
+      model_hint: Codex / GPT-6.3 Astra (Max) via Astra Detail Auditor role (pin in Workflow Settings if you want guaranteed Max effort).
+    prompt: |
+      Gather falsifiable line-level evidence for `05b Final Review` (which makes the final approve/rework decision).
+
+      On every round, re-read the approved spec (`03b Plan Revise` if present, otherwise `01 Plan Draft`) via `read_artifact` and inspect the **entire cumulative diff** (`git status --short` and `git diff` vs base branch or `HEAD`, plus untracked files). Run targeted checks only if the diff raises doubts or missed required checks.
+
+      Hunt for real defects: logic/boundary bugs, broken callers/types, concurrency/state races, security/permission leaks, **Do NOT Touch** violations, swallowed errors, and weakened tests. On round 2+, verify prior fixes and check for regressions without inventing new nitpicks.
+
+      If clean, simply report `No concrete detail defects found`.
+    next: final-review
+
+  - id: final-review
+    name: Direction & Final Judge (Carbon)
+    prefix: "05b Final Review"
+    mode: auto
+    output: note
+    options:
+      role: carbon-astra-kit:carbon-architect
+      permission: read-only
+      review_of:
+        - implement
+      model_hint: Antigravity / Gemini 4 Carbon (High) via Carbon Architect role (or pin Neon xHigh to save Carbon quota).
+    prompt: |
+      Strictly read-only: never modify files or run mutating commands.
+
+      On every round, re-read the approved spec (`03b Plan Revise` if present, otherwise `01 Plan Draft`) via `read_artifact`, inspect the **entire cumulative diff** yourself (`git status --short` and `git diff` vs base branch or `HEAD`), and read `05a Detail Audit`'s findings.
+
+      Deliver two checks:
+      1. **Big-Picture Alignment**: Confirm the cumulative diff delivers the goal cleanly, obeys **Non-Goals** and **Do NOT Touch** red lines, and has real test coverage.
+      2. **Explicit KEEP / DROP Adjudication**: Verify each Astra finding at its `file:line`—**KEEP** genuine `P0`/`P1` defects; **DROP or downgrade** pedantic rabbit holes or out-of-scope refactors.
+
+      Verdict:
+      - Choose **`Changes needed`** only if at least one genuine `P0`/`P1` blocker, missed core requirement, or failed/missing check remains—hand `04 Build` one short, prioritized, rabbit-hole-free fix list (auto-runs ≤ 5 loops, then pauses for human approval).
+      - Choose **`Approved`** when direction is solid and no `P0`/`P1` blockers remain, ending with a concise delivery summary (what was built, key files, verification status, and any Astra items intentionally dropped/deferred).
+    branches:
+      - label: Approved
+        end: done
+      - label: Changes needed
+        to: implement
+        limit: 5
+locales:
+  zh-CN:
+    name: Carbon 控方向、Astra 扣细节（Role 协同流）
+    short_name: Carbon-Astra 协同流
+    description: 基于 3 个性格定制 Role 驱动的 7 步跨模型工作流：Carbon Architect 负责大方向与终审裁决，Astra Detail Auditor 专职扣细节，Astra Builder 负责干净实现。Stage 1 为初稿 -> 细节审阅 -> 人工拍板（含独立 Carbon 修订环）；Stage 2 单向进入实现 -> 细节审计 -> 全局终审（自动最多 5 轮）。
+    when: 需要 Gemini Carbon 稳住大方向与终审过滤、GPT-6.3 Astra Max 扣细节且不钻牛角尖时使用。
+    prefixes:
+      plan-draft: "01 方案初稿"
+      plan-audit: "02 细节审阅"
+      plan-gate: "03 人工拍板"
+      plan-revise: "03b 方案修订"
+      implement: "04 代码实现"
+      detail-audit: "05a 细节审计"
+      final-review: "05b 全局终审"
+    steps:
+      plan-draft: 方案初稿（Carbon）
+      plan-audit: 方案细节审阅（Astra Max）
+      plan-gate: 人工拍板
+      plan-revise: 独立修订（Carbon）
+      implement: 实现与自测（Astra Med）
+      detail-audit: 代码细节审计（Astra Max）
+      final-review: 全局方向与终审（Carbon）
+    branches:
+      plan-gate:
+        Approve & start build: 批准并开始实现
+        Revise plan: 修订方案并复审
+      final-review:
+        Approved: 验收通过
+        Changes needed: 退回返修

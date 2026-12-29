@@ -1,0 +1,53 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "carbon-astra-kit",
+  "displayName": "Carbon Direction & Astra Detail Kit",
+  "version": "1.0.0",
+  "description": "Carbon-steered direction & Astra-audited detail: 3 roles + 7-step workflow.",
+  "author": {
+    "name": "wpv-chan",
+    "url": "https://github.com/wpv-chan"
+  },
+  "homepage": "https://github.com/wpv-chan/kettu-carbon-astra-kit",
+  "repository": "https://github.com/wpv-chan/kettu-carbon-astra-kit",
+  "license": "MIT",
+  "category": "devtools",
+  "keywords": [
+    "kettu",
+    "workflow",
+    "roles",
+    "antigravity",
+    "codex",
+    "gemini-carbon",
+    "astra",
+    "code-review",
+    "planning"
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "Carbon 控方向 · Astra 扣细节 套件",
+      "description": "Carbon 控方向、Astra 扣细节：3 个性格定制 Role + 7 步跨模型工作流。"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "devtools",
+      "tags": [
+        "workflow",
+        "roles",
+        "antigravity",
+        "codex",
+        "code-review",
+        "planning"
+      ],
+      "locales": {
+        "zh-CN": {
+          "name": "Carbon 控方向 · Astra 扣细节 套件",
+          "description": "Carbon 控方向、Astra 扣细节：3 个性格定制 Role + 7 步跨模型工作流。"
+        }
+      }
+    }
+  }
+}
