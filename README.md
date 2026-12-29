@@ -70,7 +70,7 @@ All 3 roles live in [`sh.kettu/roles/`](sh.kettu/roles/) and can be used both in
 4. Open **Marketplace › Installed › Workflows**, enable **Carbon Direction & Astra Detail Flow**, and approve it before your first task.
 
 ### Option 2: Install from a Release `.zip` archive
-1. Download `kettu-carbon-astra-kit-v*.zip` from the [Releases](https://github.com/wpv-chan/kettu-carbon-astra-kit/releases) page.
+1. Download **Source code (zip)** from the [Releases](https://github.com/wpv-chan/kettu-carbon-astra-kit/releases) page (Kettu automatically strips the archive's top-level folder on import).
 2. In Kettu, open **Marketplace › `+ Add` › From a folder or file…** and select the downloaded `.zip` archive.
 3. Confirm the install card and enable/approve the workflow under **Marketplace › Installed › Workflows**.
 
